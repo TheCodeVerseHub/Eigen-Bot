@@ -178,7 +178,7 @@ class Misc(commands.Cog):
         for value in values:
             item = f"`{value}`"
             separator_length = 2 if formatted else 0
-            if current_length + separator_length + len(item) > maximum_length - 3:
+            if current_length + separator_length + len(item) > maximum_length - 5:
                 return ", ".join(formatted) + ", ..."
             formatted.append(item)
             current_length += separator_length + len(item)
@@ -268,7 +268,7 @@ class Misc(commands.Cog):
         if supported:
             embed.add_field(
                 name="Supported Languages",
-                value=", ".join(f"`{name}`" for name in supported),
+                value=self._fit_embed_field(supported),
                 inline=False,
             )
         else:
