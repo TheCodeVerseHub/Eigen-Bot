@@ -5,8 +5,11 @@ import sqlite3
 from contextlib import suppress
 from io import BytesIO
 
+import aiohttp
 import discord
 import edge_tts
+from edge_tts import communicate as edge_communicate
+from edge_tts.constants import TRUSTED_CLIENT_TOKEN
 from discord.ext import commands
 from discord.ext.commands import Context
 
@@ -50,19 +53,40 @@ class Say(commands.Cog):
         except ValueError:
             return 240.0
 
+    @staticmethod
+    async def _collect_audio(comm: edge_tts.Communicate) -> BytesIO:
+        fp = BytesIO()
+        async for chunk in comm.stream():
+            if chunk["type"] == "audio" and "data" in chunk:
+                fp.write(chunk["data"])
+        fp.seek(0)
+        return fp
+
     async def edge_to_bytes(self, text: str) -> BytesIO:
         voice = os.getenv(
             "TTS_VOICE", "en-US-AriaNeural"
         )  # Default voice if env missing
         comm = edge_tts.Communicate(text=text, voice=voice)
 
-        fp = BytesIO()
-        async for chunk in comm.stream():
-            if chunk["type"] == "audio" and "data" in chunk:
-                fp.write(chunk["data"])
-
-        fp.seek(0)
-        return fp
+        try:
+            return await self._collect_audio(comm)
+        except aiohttp.ClientError:
+            # Old edge-tts versions get 403 from speech.platform.bing.com.
+            # Retry on the alternate host that still accepts the old token.
+            logger.warning(
+                "Edge TTS failed on default host, retrying alternate host"
+            )
+            alt_url = (
+                "wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1"
+                f"?Ocp-Apim-Subscription-Key={TRUSTED_CLIENT_TOKEN}"
+            )
+            original_url = edge_communicate.WSS_URL
+            edge_communicate.WSS_URL = alt_url
+            try:
+                alt_comm = edge_tts.Communicate(text=text, voice=voice)
+                return await self._collect_audio(alt_comm)
+            finally:
+                edge_communicate.WSS_URL = original_url
 
     async def process_queue(self, guild_id: int) -> None:
         queue = self.queues[guild_id]
