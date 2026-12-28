@@ -36,7 +36,7 @@
     {
       "key": "javascript",
       "display_name": "JavaScript",
-      "aliases": ["js", "node", "nodejs", "node.js"],
+      "aliases": ["js"],
       "description": "The language of the web for interactive frontends, server-side apps, automation, and full-stack development.",
       "documentation_url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
       "codeverse_hub_url": "https://thecodeversehub.tech/pages/resources/javascript",
@@ -647,7 +647,7 @@
     {
       "key": "sql",
       "display_name": "SQL",
-      "aliases": ["mysql", "postgres", "postgresql"],
+      "aliases": ["mysql"],
       "description": "The standard language for querying and managing relational databases.",
       "documentation_url": "https://www.w3schools.com/sql/",
       "codeverse_hub_url": "",
@@ -1464,7 +1464,7 @@
     {
       "key": "hcl",
       "display_name": "Terraform (HCL)",
-      "aliases": ["terraform", "hcl"],
+      "aliases": ["hcl"],
       "description": "HashiCorp Configuration Language, used to declaratively describe cloud infrastructure with Terraform.",
       "documentation_url": "https://developer.hashicorp.com/terraform/language",
       "codeverse_hub_url": "",
