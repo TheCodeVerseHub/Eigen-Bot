@@ -171,20 +171,6 @@ class UtilityExtra(commands.Cog):
             )
         await ctx.reply(embed=embed)
 
-    @commands.hybrid_command(name="avatar", aliases=["pfp"], help="Get a user's avatar.")
-    @app_commands.describe(user="The user to get the avatar of")
-    async def avatar(
-        self,
-        ctx: commands.Context,
-        user: discord.Member | discord.User | None = None,
-    ):
-        target = user or ctx.author
-        embed = discord.Embed(
-            title=f"{target.display_name}'s Avatar", color=discord.Color.random()
-        )
-        embed.set_image(url=target.display_avatar.url)
-        await ctx.reply(embed=embed)
-
     @commands.hybrid_command(name="serverinfo", aliases=["server"], help="Get server info/stats.")
     @commands.guild_only()
     async def serverinfo(self, ctx: commands.Context):
