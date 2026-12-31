@@ -1,13 +1,20 @@
 name: Issue triage and project sync
 
+# Status label mapping (on the issue):
+#   issue opened -> add "Status: Open"
+#   linked draft PR -> remove status labels, add "Status: In Progress"
+#   linked PR ready for review (not draft) -> add "Status: Need Review"
+#   linked PR merged or issue closed -> remove status labels
+#   "Status: Blocked" is set by hand by an org member; the bot never changes it.
+#
 # Project status mapping:
 #   new issue -> Triage
 #   good first issue / help wanted -> Ready
-#   Status : Open -> Open
-#   assigned / Status : In Progress -> In Progress
-#   Status : Needs review / open linked PR -> In review
+#   Status: Open -> Open
+#   assigned / Status: In Progress -> In Progress
+#   Status: Need Review / open linked PR -> In review
 #   closed issue / merged linked PR -> Done
-#   Status : Blocked -> keep current project status
+#   Status: Blocked -> keep current project status
 # New issues get inferred type and priority labels when they have none.
 
 on:

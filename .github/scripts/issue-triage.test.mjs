@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { desiredStatus, inferLabels, matchStatusOptions, STATUS } from "./issue-triage.mjs";
+import { desiredStatus, inferLabels, isBlocked, matchStatusOptions, STATUS, STATUS_LABEL_BY_STATE } from "./issue-triage.mjs";
 
 test("inferLabels adds type and priority only when missing", () => {
   const inferred = inferLabels({ title: "App crashes on submit", body: "Crash after clicking submit", labels: ["bug"] }, [
@@ -47,6 +47,17 @@ test("desiredStatus follows labels, assignment, PR and closed state", () => {
     desiredStatus({ action: "sync", state: "open", labels: [], assignees: [], linkedPr: { merged: true } }),
     STATUS.DONE,
   );
+});
+
+test("status labels and blocked label matching", () => {
+  assert.equal(STATUS_LABEL_BY_STATE[STATUS.TRIAGE], "Status: Open");
+  assert.equal(STATUS_LABEL_BY_STATE[STATUS.OPEN], "Status: Open");
+  assert.equal(STATUS_LABEL_BY_STATE[STATUS.IN_PROGRESS], "Status: In Progress");
+  assert.equal(STATUS_LABEL_BY_STATE[STATUS.IN_REVIEW], "Status: Need Review");
+  assert.equal(STATUS_LABEL_BY_STATE[STATUS.DONE], undefined);
+  assert.equal(isBlocked(["Status: Blocked"]), true);
+  assert.equal(isBlocked(["Status : blocked"]), true);
+  assert.equal(isBlocked(["Status: Open"]), false);
 });
 
 test("matchStatusOptions maps board statuses case-insensitively", () => {

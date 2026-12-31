@@ -20,6 +20,16 @@ const STATUS_KEYS = Object.values(STATUS);
 
 const TYPE_LABELS = ["bug", "enhancement", "documentation", "question", "feature", "ui update", "ux update", "refactor", "ui"];
 
+export const STATUS_LABEL_BY_STATE = {
+  [STATUS.TRIAGE]: "Status: Open",
+  [STATUS.READY]: "Status: Open",
+  [STATUS.OPEN]: "Status: Open",
+  [STATUS.IN_PROGRESS]: "Status: In Progress",
+  [STATUS.IN_REVIEW]: "Status: Need Review",
+};
+export const BLOCKED_LABEL = "Status: Blocked";
+export const MANAGED_STATUS_LABELS = [...new Set(Object.values(STATUS_LABEL_BY_STATE))];
+
 const normalize = (value) =>
   String(value ?? "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
 
@@ -27,6 +37,13 @@ function labelNames(issue) {
   return (issue.labels || [])
     .map((label) => (typeof label === "string" ? label : label.name))
     .filter(Boolean);
+}
+
+const normLabel = (value) =>
+  String(value ?? "").trim().toLowerCase().replace(/\s*:\s*/g, ":").replace(/[\s_-]+/g, " ");
+
+export function isBlocked(labels = []) {
+  return labels.some((label) => normLabel(typeof label === "string" ? label : label.name) === normLabel(BLOCKED_LABEL));
 }
 
 export function matchStatusOptions(options) {
@@ -122,6 +139,29 @@ export function desiredStatus({ action, state, labels = [], assignees = [], link
     return lower.startsWith("priority:") || TYPE_LABELS.includes(lower);
   });
   return triaged ? STATUS.OPEN : STATUS.TRIAGE;
+}
+
+// Keep the issue's status label in sync:
+//   open / triage / ready -> Status: Open
+//   draft linked PR -> Status: In Progress
+//   ready-for-review linked PR -> Status: Need Review
+//   closed / merged -> no status label
+// Status: Blocked is manual and is never changed by the bot.
+export async function syncStatusLabel(issueNumber, labels, status) {
+  const names = labels.map((label) => (typeof label === "string" ? label : label.name)).filter(Boolean);
+  if (isBlocked(names)) return;
+
+  const desired = STATUS_LABEL_BY_STATE[status] || null;
+  const present = names.filter((name) =>
+    MANAGED_STATUS_LABELS.some((managed) => normLabel(managed) === normLabel(name)),
+  );
+  const toRemove = present.filter((name) => desired && normLabel(name) === normLabel(desired) ? false : true);
+  for (const name of toRemove) {
+    await rest("DELETE", `/repos/${OWNER}/${REPO}/issues/${issueNumber}/labels/${encodeURIComponent(name)}`);
+  }
+  if (desired && !present.some((name) => normLabel(name) === normLabel(desired))) {
+    await rest("POST", `/repos/${OWNER}/${REPO}/issues/${issueNumber}/labels`, { labels: [desired] });
+  }
 }
 
 function warnNoProjectToken() {
@@ -405,9 +445,10 @@ async function handleIssueEvent(payload) {
     assignees: issue.assignees || (issue.assignee ? [issue.assignee] : []),
   });
   if (!status) {
-    console.log(`#${issue.number}: Status : Blocked — leaving current project status unchanged.`);
+    console.log(`#${issue.number}: Status: Blocked is set manually — leaving status unchanged.`);
     return;
   }
+  await syncStatusLabel(issue.number, labels, status);
   await syncIssueToProject(issue.number, status);
 }
 
@@ -439,16 +480,13 @@ async function getLinkedIssueNumbers(pullRequest) {
 }
 
 async function handlePullRequestEvent(payload) {
-  if (!PROJECT_TOKEN) {
-    warnNoProjectToken();
-    return;
-  }
   const { action, pull_request: pullRequest } = payload;
   if (!pullRequest) return;
 
   const linked = await getLinkedIssueNumbers(pullRequest);
   if (linked.length === 0) return;
 
+  let warnedNoToken = false;
   for (const number of linked) {
     let issue;
     try {
@@ -458,6 +496,25 @@ async function handlePullRequestEvent(payload) {
       continue;
     }
     if (issue.pull_request) continue;
+    const labels = labelNames(issue);
+    const closed = issue.state === "closed";
+
+    // Draft PR -> In Progress. Ready-for-review PR -> Need Review. Merged -> no label.
+    let labelStatus;
+    if (action === "closed") {
+      labelStatus = pullRequest.merged || closed ? STATUS.DONE : STATUS.OPEN;
+    } else {
+      labelStatus = closed ? STATUS.DONE : pullRequest.draft ? STATUS.IN_PROGRESS : STATUS.IN_REVIEW;
+    }
+    await syncStatusLabel(number, labels, labelStatus);
+
+    if (!PROJECT_TOKEN) {
+      if (!warnedNoToken) {
+        warnNoProjectToken();
+        warnedNoToken = true;
+      }
+      continue;
+    }
 
     let status;
     if (action === "closed") {
@@ -466,18 +523,18 @@ async function handlePullRequestEvent(payload) {
         : desiredStatus({
             action: "sync",
             state: issue.state,
-            labels: labelNames(issue),
+            labels,
             assignees: issue.assignees || [],
           });
     } else if (action === "converted_to_draft") {
-      status = issue.state === "closed" ? STATUS.DONE : STATUS.IN_PROGRESS;
+      status = closed ? STATUS.DONE : STATUS.IN_PROGRESS;
     } else if (action === "opened" || action === "reopened" || action === "ready_for_review") {
-      status = issue.state === "closed" ? STATUS.DONE : pullRequest.draft ? STATUS.IN_PROGRESS : STATUS.IN_REVIEW;
+      status = closed ? STATUS.DONE : pullRequest.draft ? STATUS.IN_PROGRESS : STATUS.IN_REVIEW;
     } else {
       status = desiredStatus({
         action: "sync",
         state: issue.state,
-        labels: labelNames(issue),
+        labels,
         assignees: issue.assignees || [],
         linkedPr: { state: "OPEN", draft: pullRequest.draft, merged: false },
       });
@@ -492,16 +549,18 @@ async function handleWorkflowDispatch(payload) {
     throw new Error("workflow_dispatch requires a positive issue_number input");
   }
   const issue = await rest("GET", `/repos/${OWNER}/${REPO}/issues/${number}`);
+  const labels = labelNames(issue);
   const status = desiredStatus({
     action: "sync",
     state: issue.state,
-    labels: labelNames(issue),
+    labels,
     assignees: issue.assignees || [],
   });
   if (!status) {
-    console.log(`#${number}: Status : Blocked — leaving current project status unchanged.`);
+    console.log(`#${number}: Status: Blocked is set manually — leaving status unchanged.`);
     return;
   }
+  await syncStatusLabel(number, labels, status);
   await syncIssueToProject(number, status);
 }
 
