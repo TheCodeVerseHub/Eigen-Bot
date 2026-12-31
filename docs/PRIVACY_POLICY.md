@@ -112,8 +112,8 @@ You can stop using the Bot at any time by:
 
 ### 8.4 How to Exercise Your Rights
 To exercise any of these rights, contact us through:
-- GitHub: https://github.com/youngcoder45/Eigen-bot-In-Python/issues
-- Discord Support Server: [Your support server invite link]
+- GitHub: https://github.com/TheCodeVerseHub/Eigen-Bot/issues
+- Discord Support Server: https://github.com/TheCodeVerseHub/Eigen-Bot/issues
 
 ## 9. Cookies and Tracking
 
@@ -161,9 +161,9 @@ We strive to comply with applicable data protection laws, including:
 
 If you have questions, concerns, or requests regarding this Privacy Policy or your data, please contact us:
 
-- **GitHub**: https://github.com/youngcoder45/Eigen-bot-In-Python
-- **GitHub Issues**: https://github.com/youngcoder45/Eigen-bot-In-Python/issues
-- **Discord Support Server**: [Your support server invite link]
+- **GitHub**: https://github.com/TheCodeVerseHub/Eigen-Bot
+- **GitHub Issues**: https://github.com/TheCodeVerseHub/Eigen-Bot/issues
+- **Discord Support Server**: https://github.com/TheCodeVerseHub/Eigen-Bot/issues
 
 We will respond to your inquiries within a reasonable timeframe.
 

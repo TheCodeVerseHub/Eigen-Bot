@@ -1,23 +1,28 @@
 # CODEOWNERS
 #
-# Team slugs are case-insensitive on GitHub but typically use lowercase/hyphens.
-# If any team name here doesn't match your actual @TheCodeVerseHub/<team-slug>,
-# update the slug accordingly.
-#
-# Per request: ignoring teams Miku/Web Dev.
+# Team slugs verified against TheCodeVerseHub organization teams on 2026-12-31.
+# Update this file if teams are renamed or removed.
 
 # Default owners for everything
 * @TheCodeVerseHub/eigen-maintainers @TheCodeVerseHub/security
 
 # Documentation
 /docs/ @TheCodeVerseHub/documentation
+/ARCHITECTURE.md @TheCodeVerseHub/documentation
+/CONTRIBUTING.md @TheCodeVerseHub/documentation
+/ROADMAP.md @TheCodeVerseHub/documentation
+/SECURITY.md @TheCodeVerseHub/eigen-maintainers @TheCodeVerseHub/security
+/MAINTAINERS.md @TheCodeVerseHub/eigen-maintainers
+/AGENTS.md @TheCodeVerseHub/eigen-maintainers
+/AI_POLICY.md @TheCodeVerseHub/eigen-maintainers
 
 # Bot feature code
 /cogs/ @TheCodeVerseHub/eigen-contributors
+/utils/ @TheCodeVerseHub/eigen-contributors
+/tests/ @TheCodeVerseHub/eigen-contributors
 
-# Repo/admin metadata
+# Repo/admin metadata and automation
 /.github/ @TheCodeVerseHub/eigen-maintainers
-
-# General ownership (optional extra teams)
-# / @TheCodeVerseHub/eigen
-# / @TheCodeVerseHub/external-contributors
+/Dockerfile @TheCodeVerseHub/eigen-maintainers
+/docker-compose.yml @TheCodeVerseHub/eigen-maintainers
+/requirements.txt @TheCodeVerseHub/eigen-maintainers

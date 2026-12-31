@@ -1,0 +1,58 @@
+name: Release checks
+
+# Safe release preparation: validates the tag, runs the checks and builds
+# the Docker image. It does NOT publish a GitHub release, push an image or
+# deploy anything.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest-cov ruff mypy
+
+      - name: Triage automation tests
+        run: node --test .github/scripts/issue-triage.test.mjs
+
+      - name: Ruff
+        run: ruff check .
+
+      - name: Mypy
+        run: mypy .
+
+      - name: Pytest
+        env:
+          DISCORD_TOKEN: ci-test-token-not-a-placeholder
+        run: pytest -q
+
+      - name: Build Docker image (no push)
+        run: docker build -t eigen-bot:release-check .
+
+      - name: Record release checklist
+        run: |
+          echo "Release checks passed for ${GITHUB_REF_NAME}." >> "$GITHUB_STEP_SUMMARY"
+          echo "No release was published. A maintainer must review and publish manually." >> "$GITHUB_STEP_SUMMARY"

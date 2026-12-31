@@ -83,8 +83,8 @@ These Terms of Service shall be governed by and construed in accordance with app
 ## 13. Contact
 
 For questions, concerns, or support regarding these Terms of Service, please contact us through our support channels:
-- GitHub: https://github.com/youngcoder45/Eigen-bot-In-Python
-- Discord Support Server: [Your support server invite link]
+- GitHub: https://github.com/TheCodeVerseHub/Eigen-Bot
+- Discord Support Server: https://github.com/TheCodeVerseHub/Eigen-Bot/issues
 
 ## 14. Severability
 

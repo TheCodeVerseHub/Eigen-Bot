@@ -98,3 +98,27 @@ If you are unsure about anything:
 - Ask in the CodeVerse Hub Discord server
 
 We value collaboration and learning.
+
+---
+
+## Eigen Bot specifics
+
+- Language and tooling: Python 3.14, `discord.py` 2.x, SQLite via `aiosqlite`.
+- Before opening a PR, run:
+  ```bash
+  ruff check .
+  mypy .
+  pytest -q
+  node --test .github/scripts/issue-triage.test.mjs
+  ```
+- Use temporary databases and mocks in tests. Never use real bot tokens or
+  production data.
+- Check that guild-specific features scope data by `guild_id`.
+- Read `AGENTS.md` for repository conventions and `AI_POLICY.md` for the rules
+  on AI-assisted contributions. AI-assisted code is allowed only when a human
+  reviews and tests it; unreviewed code, spam PRs, fabricated results and
+  exposed secrets are not allowed.
+- Report security problems privately as described in `SECURITY.md`.
+- Do not push, publish releases or deploy without maintainer approval.
+- Maintainers: see `MAINTAINERS.md` and `docs/AUTOMATION.md` for triage labels
+  and project board statuses.

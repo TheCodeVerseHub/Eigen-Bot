@@ -4,9 +4,14 @@
 
 Eigen Bot is an all-in-one Discord bot designed for thriving communities. Built with modern async Python and discord.py, it offers a modular suite of features accessible via hybrid commands (both prefix `?` and slash `/` commands).
 
-[**Quick Start**](#quick-start) • [**Feature Index**](#feature-index) • [**Detailed Setup**](./docs/SETUP_GUIDE.md) • [**Support Server**](https://discord.gg/yourlink)
+[**Quick Start**](#quick-start) • [**Feature Index**](#feature-index) • [**Detailed Setup**](./docs/SETUP_GUIDE.md) • [**Development**](./docs/DEVELOPMENT.md) • [**Issues**](https://github.com/TheCodeVerseHub/Eigen-Bot/issues)
 
 ---
+
+### Project Documentation
+* [Architecture](./ARCHITECTURE.md) • [Roadmap](./ROADMAP.md) • [Contributing](./CONTRIBUTING.md)
+* [Security Policy](./SECURITY.md) • [Maintainers](./MAINTAINERS.md) • [AI Policy](./AI_POLICY.md)
+* [Automation (issue triage and project board)](./docs/AUTOMATION.md) • [Changelog](./CHANGELOG.md)
 
 ### Quick Links
 * **[Ticket System](./docs/TICKETS.md)** -> Professional thread-based support management.
@@ -17,12 +22,12 @@ Eigen Bot is an all-in-one Discord bot designed for thriving communities. Built 
 ---
 
 ### Quick Start
-Get Eigen Bot running in under 2 minutes. Ensure you have **Python 3.11+** and **FFMpeg** installed.
+Get Eigen Bot running in under 2 minutes. Ensure you have **Python 3.14+** and **FFMpeg** installed (FFMpeg is needed for TTS).
 
 #### 1. Clone the repository
 ```
-git clone [https://github.com/youngcoder45/Eigen-bot-In-Python.git](https://github.com/youngcoder45/Eigen-bot-In-Python.git)
-cd Eigen-bot-In-Python
+git clone https://github.com/TheCodeVerseHub/Eigen-Bot.git
+cd Eigen-Bot
 ```
 
 #### 2. Setup Virtual Environment
@@ -144,7 +149,7 @@ Economy features have moved to the `another-bot/` repository.
 [MIT License](LICENSE)
 
 ### Legal
-[Terms of Service](TERMS_OF_SERVICE.md) | [Privacy Policy](PRIVACY_POLICY.md)
+[Terms of Service](docs/TERMS_OF_SERVICE.md) | [Privacy Policy](docs/PRIVACY_POLICY.md)
 
 </details>
 
@@ -157,7 +162,7 @@ Economy features have moved to the `another-bot/` repository.
 
 Developed by **[@youngcoder45](https://github.com/youngcoder45)** & **[@1Frodox](https://github.com/1Frodox)**
 
-[GitHub](https://github.com/youngcoder45/Eigen-bot-In-Python) • [Issues](https://github.com/youngcoder45/Eigen-bot-In-Python/issues)
+[GitHub](https://github.com/TheCodeVerseHub/Eigen-Bot) • [Issues](https://github.com/TheCodeVerseHub/Eigen-Bot/issues)
 
 Made with ❤️ for Discord communities
 
