@@ -60,12 +60,12 @@ class BirthdaySystem(commands.Cog):
             # Validate date
             datetime(year, month, day)
         except ValueError:
-            await ctx.send("❌ Invalid date provided. Please check the day, month, and year.", ephemeral=True)
+            await ctx.send("❌ Invalid date provided. Please check the day, month, and year.", **({"ephemeral": True} if ctx.interaction else {}))
             return
 
         current_year = datetime.now().year
         if year > current_year or year < 1900:
-             await ctx.send("❌ Invalid year provided.", ephemeral=True)
+             await ctx.send("❌ Invalid year provided.", **({"ephemeral": True} if ctx.interaction else {}))
              return
 
         async with aiosqlite.connect(self.db_path) as db:
@@ -80,7 +80,7 @@ class BirthdaySystem(commands.Cog):
             description=f"I've saved your birthday as **{day}/{month}/{year}**.\nI'll send you a wish in your DMs on your special day!",
             color=discord.Color.purple()
         )
-        await ctx.send(embed=embed, ephemeral=True)
+        await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
 
     @tasks.loop(time=time(hour=0, minute=0, tzinfo=timezone.utc))
     async def check_birthdays_task(self):

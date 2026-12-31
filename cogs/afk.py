@@ -163,7 +163,7 @@ class AFKSystem(commands.Cog):
                 description="This command can only be used in a server.",
                 color=discord.Color.red()
             )
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
             return
             
         # Check if user is already AFK
@@ -201,7 +201,7 @@ class AFKSystem(commands.Cog):
                 description="You're not currently set as AFK.",
                 color=0x000000
             )
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
             return
             
         # Get AFK info before removing
@@ -243,7 +243,7 @@ class AFKSystem(commands.Cog):
                 description="This command can only be used in a server.",
                 color=0x000000
             )
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
             return
             
         # Get AFK users in this guild

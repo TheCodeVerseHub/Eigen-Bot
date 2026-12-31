@@ -78,7 +78,7 @@ class DailyQuestsCog(commands.Cog):
             
         except Exception as e:
             print(f"[Error in daily_quest command]: {e}")
-            await ctx.send("An error occurred while fetching your quest progress.", ephemeral=True)
+            await ctx.send("An error occurred while fetching your quest progress.", **({"ephemeral": True} if ctx.interaction else {}))
     
     @commands.command(name="inventory", aliases=["inv", "rewards"])
     async def inventory(self, ctx: commands.Context):
@@ -124,7 +124,7 @@ class DailyQuestsCog(commands.Cog):
             
         except Exception as e:
             print(f"[Error in inventory command]: {e}")
-            await ctx.send("An error occurred while fetching your inventory.", ephemeral=True)
+            await ctx.send("An error occurred while fetching your inventory.", **({"ephemeral": True} if ctx.interaction else {}))
     
     @app_commands.command(name="dailyquest", description="View your daily quest progress and rewards")
     async def daily_quest_slash(self, interaction: discord.Interaction):

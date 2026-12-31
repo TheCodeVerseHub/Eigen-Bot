@@ -1170,7 +1170,7 @@ class Tickets(commands.Cog):
                     inline=False,
                 )
 
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
             return
 
         # Set new log channel
@@ -1216,7 +1216,7 @@ class Tickets(commands.Cog):
                 inline=False,
             )
 
-            await ctx.send(embed=success_embed, ephemeral=True)
+            await ctx.send(embed=success_embed, **({"ephemeral": True} if ctx.interaction else {}))
 
             # Send a confirmation to the log channel
             log_embed = discord.Embed(
@@ -1298,7 +1298,7 @@ class Tickets(commands.Cog):
                     inline=False,
                 )
 
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
 
         except Exception as e:
             await ctx.send(
@@ -1356,7 +1356,7 @@ class Tickets(commands.Cog):
                     inline=False,
                 )
 
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
             return
 
         # Set new support role
@@ -1392,7 +1392,7 @@ class Tickets(commands.Cog):
                 inline=False,
             )
 
-            await ctx.send(embed=success_embed, ephemeral=True)
+            await ctx.send(embed=success_embed, **({"ephemeral": True} if ctx.interaction else {}))
 
         except Exception as e:
             await ctx.send(
@@ -1449,7 +1449,7 @@ class Tickets(commands.Cog):
                     inline=False,
                 )
 
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
 
         except Exception as e:
             await ctx.send(
@@ -1794,7 +1794,7 @@ class Tickets(commands.Cog):
                     inline=False,
                 )
 
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
             return
 
         # Set new report role
@@ -1830,7 +1830,7 @@ class Tickets(commands.Cog):
                 inline=False,
             )
 
-            await ctx.send(embed=success_embed, ephemeral=True)
+            await ctx.send(embed=success_embed, **({"ephemeral": True} if ctx.interaction else {}))
 
         except Exception as e:
             await ctx.send(
@@ -1882,7 +1882,7 @@ class Tickets(commands.Cog):
                     color=0x95A5A6,
                 )
 
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
 
         except Exception as e:
             await ctx.send(
@@ -1947,7 +1947,7 @@ class Tickets(commands.Cog):
                     inline=False,
                 )
 
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
             return
 
         # Set new partner role
@@ -1983,7 +1983,7 @@ class Tickets(commands.Cog):
                 inline=False,
             )
 
-            await ctx.send(embed=success_embed, ephemeral=True)
+            await ctx.send(embed=success_embed, **({"ephemeral": True} if ctx.interaction else {}))
 
         except Exception as e:
             await ctx.send(
@@ -2035,7 +2035,7 @@ class Tickets(commands.Cog):
                     color=0x95A5A6,
                 )
 
-            await ctx.send(embed=embed, ephemeral=True)
+            await ctx.send(embed=embed, **({"ephemeral": True} if ctx.interaction else {}))
 
         except Exception as e:
             await ctx.send(
