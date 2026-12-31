@@ -16,10 +16,18 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt ruff mypy
+          python -m pip install -r requirements.txt pytest-cov ruff mypy
+
+      - name: Triage automation tests
+        run: node --test .github/scripts/issue-triage.test.mjs
 
       - name: Ruff
         run: ruff check .
@@ -27,3 +35,7 @@ jobs:
       - name: Mypy
         run: mypy .
 
+      - name: Pytest with coverage
+        env:
+          DISCORD_TOKEN: ci-test-token-not-a-placeholder
+        run: pytest --cov=. --cov-report=term-missing

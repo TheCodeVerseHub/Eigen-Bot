@@ -30,6 +30,11 @@ on:
         description: "Existing issue number to re-sync to the project"
         required: true
         type: number
+      dry_run:
+        description: "Log planned changes without changing labels or the project"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -74,4 +79,5 @@ jobs:
           PROJECT_OWNER: ${{ vars.PROJECT_OWNER }}
           PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
           PROJECT_TITLE: ${{ vars.PROJECT_TITLE }}
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
         run: node .github/scripts/issue-triage.mjs
