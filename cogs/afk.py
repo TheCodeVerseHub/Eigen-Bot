@@ -20,7 +20,7 @@ class AFKSystem(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.database_path = Path("data/afk.db")
-        self.afk_cache: dict[int, dict] = {}  # Cache for quick lookups
+        self.afk_cache: dict[tuple[int, int], dict] = {}  # (user_id, guild_id) -> data
         self.ignored_channels_cache: set[int] = set() # Cache for ignored channels
         self.ready = asyncio.Event()
         
@@ -37,15 +37,45 @@ class AFKSystem(commands.Cog):
         self.database_path.parent.mkdir(exist_ok=True)
         
         async with aiosqlite.connect(self.database_path) as db:
-            await db.execute("""
-                CREATE TABLE IF NOT EXISTS afk_users (
-                    user_id INTEGER PRIMARY KEY,
-                    guild_id INTEGER NOT NULL,
-                    reason TEXT,
-                    set_time TEXT NOT NULL,
-                    mention_count INTEGER DEFAULT 0
+            async with db.execute("PRAGMA table_info(afk_users)") as cursor:
+                columns = await cursor.fetchall()
+            pk_columns = [row[1] for row in sorted(columns, key=lambda row: row[5]) if row[5] > 0]
+            has_guild = any(row[1] == "guild_id" for row in columns)
+            if columns and (pk_columns != ["user_id", "guild_id"] or not has_guild):
+                # Migrate legacy global AFK table to per-guild AFK rows.
+                await db.execute("ALTER TABLE afk_users RENAME TO afk_users_legacy")
+                await db.execute(
+                    """
+                    CREATE TABLE afk_users (
+                        user_id INTEGER NOT NULL,
+                        guild_id INTEGER NOT NULL,
+                        reason TEXT,
+                        set_time TEXT NOT NULL,
+                        mention_count INTEGER DEFAULT 0,
+                        PRIMARY KEY (user_id, guild_id)
+                    )
+                    """
                 )
-            """)
+                await db.execute(
+                    """
+                    INSERT OR REPLACE INTO afk_users (user_id, guild_id, reason, set_time, mention_count)
+                    SELECT user_id, guild_id, reason, set_time, mention_count FROM afk_users_legacy
+                    """
+                )
+                await db.execute("DROP TABLE afk_users_legacy")
+            else:
+                await db.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS afk_users (
+                        user_id INTEGER NOT NULL,
+                        guild_id INTEGER NOT NULL,
+                        reason TEXT,
+                        set_time TEXT NOT NULL,
+                        mention_count INTEGER DEFAULT 0,
+                        PRIMARY KEY (user_id, guild_id)
+                    )
+                    """
+                )
             await db.execute("""
                 CREATE TABLE IF NOT EXISTS ignored_channels (
                     channel_id INTEGER PRIMARY KEY,
@@ -69,7 +99,7 @@ class AFKSystem(commands.Cog):
             
             for row in rows:
                 user_id, guild_id, reason, set_time, mention_count = row
-                self.afk_cache[user_id] = {
+                self.afk_cache[(user_id, guild_id)] = {
                     'guild_id': guild_id,
                     'reason': reason,
                     'set_time': set_time,
@@ -89,42 +119,45 @@ class AFKSystem(commands.Cog):
             await db.commit()
             
         # Update cache
-        self.afk_cache[user_id] = {
+        self.afk_cache[(user_id, guild_id)] = {
             'guild_id': guild_id,
             'reason': afk_reason,
             'set_time': current_time,
             'mention_count': 0
         }
         
-    async def remove_afk(self, user_id: int):
-        """Remove a user from AFK status"""
+    async def remove_afk(self, user_id: int, guild_id: int):
+        """Remove a user from AFK status in one guild"""
         async with aiosqlite.connect(self.database_path) as db:
-            await db.execute("DELETE FROM afk_users WHERE user_id = ?", (user_id,))
+            await db.execute(
+                "DELETE FROM afk_users WHERE user_id = ? AND guild_id = ?",
+                (user_id, guild_id),
+            )
             await db.commit()
             
         # Remove from cache
-        if user_id in self.afk_cache:
-            del self.afk_cache[user_id]
+        self.afk_cache.pop((user_id, guild_id), None)
             
-    async def increment_mention_count(self, user_id: int):
-        """Increment the mention count for an AFK user"""
-        if user_id in self.afk_cache:
-            self.afk_cache[user_id]['mention_count'] += 1
+    async def increment_mention_count(self, user_id: int, guild_id: int):
+        """Increment the mention count for an AFK user in one guild"""
+        key = (user_id, guild_id)
+        if key in self.afk_cache:
+            self.afk_cache[key]['mention_count'] += 1
             
             async with aiosqlite.connect(self.database_path) as db:
                 await db.execute("""
                     UPDATE afk_users SET mention_count = mention_count + 1 
-                    WHERE user_id = ?
-                """, (user_id,))
+                    WHERE user_id = ? AND guild_id = ?
+                """, (user_id, guild_id))
                 await db.commit()
                 
-    def is_afk(self, user_id: int) -> bool:
-        """Check if a user is currently AFK"""
-        return user_id in self.afk_cache
+    def is_afk(self, user_id: int, guild_id: int) -> bool:
+        """Check if a user is currently AFK in one guild"""
+        return (user_id, guild_id) in self.afk_cache
         
-    def get_afk_info(self, user_id: int) -> dict | None:
-        """Get AFK information for a user"""
-        return self.afk_cache.get(user_id)
+    def get_afk_info(self, user_id: int, guild_id: int) -> dict | None:
+        """Get AFK information for a user in one guild"""
+        return self.afk_cache.get((user_id, guild_id))
         
     def format_afk_duration(self, set_time_str: str) -> str:
         """Format the AFK duration into a human-readable string"""
@@ -167,7 +200,7 @@ class AFKSystem(commands.Cog):
             return
             
         # Check if user is already AFK
-        was_afk = self.is_afk(ctx.author.id)
+        was_afk = self.is_afk(ctx.author.id, ctx.guild.id)
         if was_afk:
             action_text = "updated"
         else:
@@ -196,7 +229,7 @@ class AFKSystem(commands.Cog):
         """Manually remove AFK status"""
         await self.ready.wait()
         
-        if not self.is_afk(ctx.author.id):
+        if not self.is_afk(ctx.author.id, ctx.guild.id):
             embed = discord.Embed(
                 description="You're not currently set as AFK.",
                 color=0x000000
@@ -205,8 +238,8 @@ class AFKSystem(commands.Cog):
             return
             
         # Get AFK info before removing
-        afk_info = self.get_afk_info(ctx.author.id)
-        await self.remove_afk(ctx.author.id)
+        afk_info = self.get_afk_info(ctx.author.id, ctx.guild.id)
+        await self.remove_afk(ctx.author.id, ctx.guild.id)
         
         # Create welcome back embed
         embed = discord.Embed(
@@ -248,8 +281,8 @@ class AFKSystem(commands.Cog):
             
         # Get AFK users in this guild
         guild_afk_users = []
-        for user_id, afk_data in self.afk_cache.items():
-            if afk_data['guild_id'] == ctx.guild.id:
+        for (user_id, guild_id), afk_data in self.afk_cache.items():
+            if guild_id == ctx.guild.id:
                 member = ctx.guild.get_member(user_id)
                 if member:  # Only include users still in the server
                     duration = self.format_afk_duration(afk_data['set_time'])
@@ -358,11 +391,11 @@ class AFKSystem(commands.Cog):
         """Reset AFK status for a user"""
         await self.ready.wait()
         
-        if not self.is_afk(member.id):
+        if not self.is_afk(member.id, ctx.guild.id):
             await ctx.send(f"{member.display_name} is not AFK.")
             return
             
-        await self.remove_afk(member.id)
+        await self.remove_afk(member.id, ctx.guild.id)
         await ctx.send(f"✅ Reset AFK status for {member.display_name}")
 
     @commands.command(name="afkclear", help="Clear AFK status for a user (Admin only)")
@@ -386,14 +419,14 @@ class AFKSystem(commands.Cog):
         await self.ready.wait()
         
         # Check if the message author is AFK and should be returned
-        if self.is_afk(message.author.id):
-            afk_info = self.get_afk_info(message.author.id)
+        if self.is_afk(message.author.id, message.guild.id):
+            afk_info = self.get_afk_info(message.author.id, message.guild.id)
             if afk_info:
                 duration = self.format_afk_duration(afk_info['set_time'])
                 mention_count = afk_info['mention_count']
                 
                 # Remove from AFK
-                await self.remove_afk(message.author.id)
+                await self.remove_afk(message.author.id, message.guild.id)
                 
                 # Send welcome back message
                 embed = discord.Embed(
@@ -421,11 +454,11 @@ class AFKSystem(commands.Cog):
                 if mentioned_user.id == message.author.id:
                     continue
                     
-                if self.is_afk(mentioned_user.id):
-                    afk_info = self.get_afk_info(mentioned_user.id)
+                if self.is_afk(mentioned_user.id, message.guild.id):
+                    afk_info = self.get_afk_info(mentioned_user.id, message.guild.id)
                     if afk_info and afk_info['guild_id'] == message.guild.id:
                         # Increment mention count
-                        await self.increment_mention_count(mentioned_user.id)
+                        await self.increment_mention_count(mentioned_user.id, message.guild.id)
                         
                         # Create AFK response
                         duration = self.format_afk_duration(afk_info['set_time'])

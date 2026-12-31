@@ -36,3 +36,6 @@ ignore = [
     "UP017",
     "UP007",
 ]
+
+[lint.per-file-ignores]
+"tests/**" = ["S101", "S106"]

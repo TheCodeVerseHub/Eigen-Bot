@@ -10,11 +10,23 @@ from utils.helpers import EmbedBuilder
 logger = logging.getLogger(__name__)
 
 
+def _truncate_field(value: str | None, limit: int = 1024) -> str:
+    """Keep embed field values inside Discord's 1024 character limit."""
+    text = value or "None"
+    if len(text) <= limit:
+        return text
+    return text[: limit - 3] + "..."
+
+
 def is_staff():
     async def predicate(ctx):
-        if ctx.author.id == ctx.bot.config.owner_id:
+        owner_id = getattr(getattr(ctx.bot, "config", None), "owner_id", None)
+        if owner_id is not None and ctx.author.id == owner_id:
             return True
-        return ctx.author.guild_permissions.view_audit_log
+        if ctx.guild is None:
+            return False
+        permissions = getattr(ctx.author, "guild_permissions", None)
+        return bool(permissions is not None and permissions.view_audit_log)
     return commands.check(predicate)
 
 class Chowkidar(commands.Cog):
@@ -199,8 +211,8 @@ class Chowkidar(commands.Cog):
 
         embed = discord.Embed(title="Message Edited", color=discord.Color.yellow(), timestamp=discord.utils.utcnow())
         embed.set_author(name=str(after.author), icon_url=after.author.display_avatar.url)
-        embed.add_field(name="Before", value=before.content or "None", inline=False)
-        embed.add_field(name="After", value=after.content or "None", inline=False)
+        embed.add_field(name="Before", value=_truncate_field(before.content), inline=False)
+        embed.add_field(name="After", value=_truncate_field(after.content), inline=False)
         embed.add_field(name="Channel", value=after.channel.mention)
         embed.add_field(name="Message ID", value=str(after.id))
         embed.add_field(name="Message Link", value=f"[Jump to Message]({after.jump_url})", inline=False)

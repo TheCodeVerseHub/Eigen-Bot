@@ -1,11 +1,11 @@
 import asyncio
 import logging
 import os
-import sqlite3
 from contextlib import suppress
 from io import BytesIO
 
 import aiohttp
+import aiosqlite
 import discord
 import edge_tts
 from edge_tts import communicate as edge_communicate
@@ -16,6 +16,10 @@ from discord.ext.commands import Context
 from utils.database import DATABASE_NAME, ensure_database_directory
 
 logger = logging.getLogger(__name__)
+
+# edge_tts keeps the WebSocket URL as a module global. Serialize fallback attempts
+# so two guilds cannot overwrite each other's URL.
+_TTS_HOST_LOCK = asyncio.Lock()
 
 
 class Say(commands.Cog):
@@ -28,19 +32,19 @@ class Say(commands.Cog):
 
         # Persistent SQLite storage
         ensure_database_directory()
-        self.db: sqlite3.Connection = sqlite3.connect(
-            DATABASE_NAME, check_same_thread=False
-        )
+        self.db_path = DATABASE_NAME
 
-        self.db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS tts_logins (
-                user_id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL
+    async def cog_load(self) -> None:
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS tts_logins (
+                    user_id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL
+                )
+                """
             )
-            """
-        )
-        self.db.commit()
+            await db.commit()
 
     # ----------------------------
     # QUEUE PROCESSOR
@@ -80,13 +84,14 @@ class Say(commands.Cog):
                 "wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1"
                 f"?Ocp-Apim-Subscription-Key={TRUSTED_CLIENT_TOKEN}"
             )
-            original_url = edge_communicate.WSS_URL
-            edge_communicate.WSS_URL = alt_url
-            try:
-                alt_comm = edge_tts.Communicate(text=text, voice=voice)
-                return await self._collect_audio(alt_comm)
-            finally:
-                edge_communicate.WSS_URL = original_url
+            async with _TTS_HOST_LOCK:
+                original_url = edge_communicate.WSS_URL
+                edge_communicate.WSS_URL = alt_url
+                try:
+                    alt_comm = edge_tts.Communicate(text=text, voice=voice)
+                    return await self._collect_audio(alt_comm)
+                finally:
+                    edge_communicate.WSS_URL = original_url
 
     async def process_queue(self, guild_id: int) -> None:
         queue = self.queues[guild_id]
@@ -150,7 +155,6 @@ class Say(commands.Cog):
             worker.cancel()
         self.worker_tasks.clear()
         self.queues.clear()
-        self.db.close()
 
     # ----------------------------
     # LOGIN TTS NAME
@@ -161,11 +165,12 @@ class Say(commands.Cog):
         if len(name) > 32:
             return await ctx.send("Name too long. Max 32 characters.")
 
-        self.db.execute(
-            "INSERT OR REPLACE INTO tts_logins (user_id, name) VALUES (?, ?)",
-            (ctx.author.id, name.strip()),
-        )
-        self.db.commit()
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                "INSERT OR REPLACE INTO tts_logins (user_id, name) VALUES (?, ?)",
+                (ctx.author.id, name.strip()),
+            )
+            await db.commit()
 
         await ctx.send(f"TTS name set to: {name}\nYou can now use ?tts <message>")
 
@@ -203,10 +208,11 @@ class Say(commands.Cog):
             return await ctx.send("Server member only.")
 
         # Fetch login from DB
-        cursor = self.db.execute(
-            "SELECT name FROM tts_logins WHERE user_id = ?", (ctx.author.id,)
-        )
-        row = cursor.fetchone()
+        async with aiosqlite.connect(self.db_path) as db:
+            async with db.execute(
+                "SELECT name FROM tts_logins WHERE user_id = ?", (ctx.author.id,)
+            ) as cursor:
+                row = await cursor.fetchone()
 
         if row is None:
             return await ctx.send(

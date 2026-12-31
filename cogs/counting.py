@@ -338,8 +338,9 @@ class Counting(commands.Cog):
             )
             return
 
-        retries = 3
-        while retries > 0:
+        saved = False
+        last_error: Exception | None = None
+        for attempt in range(3):
             try:
                 async with aiosqlite.connect(DB_PATH, timeout=30.0) as db:
                     await db.execute(
@@ -351,15 +352,28 @@ class Counting(commands.Cog):
                         (interaction.guild_id, channel.id),
                     )
                     await db.commit()
+                saved = True
                 break
             except aiosqlite.OperationalError as e:
-                if "locked" in str(e).lower():
-                    retries -= 1
+                last_error = e
+                if "locked" in str(e).lower() and attempt < 2:
                     await asyncio.sleep(0.5)
                     continue
-                raise
+                break
 
-        # Update cache
+        if not saved:
+            logger.error(
+                "Failed to save counting channel for guild %s: %s",
+                interaction.guild_id,
+                last_error,
+            )
+            await interaction.followup.send(
+                "Could not save the counting channel. Please try again.",
+                ephemeral=True,
+            )
+            return
+
+        # Update cache only after the database write succeeds
         self.counting_channels[interaction.guild_id] = channel.id
 
         await interaction.followup.send(
@@ -942,6 +956,7 @@ class Counting(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.command(name="mcl", aliases=["tc"])
+    @commands.guild_only()
     async def most_count_leaderboard(self, ctx):
         async with aiosqlite.connect(DB_PATH, timeout=30.0) as db, db.execute(
             """
@@ -969,6 +984,7 @@ class Counting(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.command(name="mrl")
+    @commands.guild_only()
     async def most_ruined_leaderboard(self, ctx):
         async with aiosqlite.connect(DB_PATH, timeout=30.0) as db, db.execute(
             """
@@ -996,6 +1012,7 @@ class Counting(commands.Cog):
         await ctx.send(embed=embed)
 
     @commands.command(name="scs")
+    @commands.guild_only()
     async def server_count_stats(self, ctx):
         async with aiosqlite.connect(DB_PATH, timeout=30.0) as db, db.execute(
             "SELECT current_count, high_score FROM counting_config WHERE guild_id = ?",

@@ -41,6 +41,15 @@ from utils.language_resources import (
 
 logger = logging.getLogger(__name__)
 
+
+def _truncate_embed_field(value: str, limit: int = 1000) -> str:
+    """Keep user text inside Discord's 1024 character embed field limit."""
+    text = value or ""
+    if len(text) <= limit:
+        return text
+    return text[: limit - 3] + "..."
+
+
 GENERAL_PRACTICE_RESOURCES: tuple[ResourceLink, ...] = (
     ResourceLink(label="Exercism", url="https://exercism.org/"),
     ResourceLink(label="roadmap.sh", url="https://roadmap.sh/"),
@@ -441,23 +450,33 @@ class Misc(commands.Cog):
             return
 
         embed = self._build_resource_embed(ctx.guild, resource)
-        view = discord.ui.View(timeout=None)
-        view.add_item(
-            discord.ui.Button(
-                label="Open in Our Website",
-                url=resource.codeverse_hub_url,
-                style=discord.ButtonStyle.link,
+        view: discord.ui.View | None = None
+        if resource.codeverse_hub_url:
+            view = discord.ui.View(timeout=None)
+            view.add_item(
+                discord.ui.Button(
+                    label="Open in Our Website",
+                    url=resource.codeverse_hub_url,
+                    style=discord.ButtonStyle.link,
+                )
             )
-        )
 
         if ctx.interaction:
             if not ctx.interaction.response.is_done():
-                await ctx.interaction.response.send_message(embed=embed, view=view)
-            else:
+                if view is not None:
+                    await ctx.interaction.response.send_message(embed=embed, view=view)
+                else:
+                    await ctx.interaction.response.send_message(embed=embed)
+            elif view is not None:
                 await ctx.interaction.followup.send(embed=embed, view=view)
+            else:
+                await ctx.interaction.followup.send(embed=embed)
             return
 
-        await ctx.reply(embed=embed, view=view, mention_author=False)
+        if view is not None:
+            await ctx.reply(embed=embed, view=view, mention_author=False)
+        else:
+            await ctx.reply(embed=embed, mention_author=False)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
@@ -813,7 +832,7 @@ class Misc(commands.Cog):
             embed = discord.Embed(title="Bug Report", color=0x000000)
 
             # Add bug details
-            embed.add_field(name="Details", value="*" + bug + "*", inline=False)
+            embed.add_field(name="Details", value="*" + _truncate_embed_field(bug) + "*", inline=False)
 
             # Add reporter and server info inline
             reporter_info = f"{user.mention} · `{user.id}`"
@@ -897,7 +916,7 @@ class Misc(commands.Cog):
             embed = discord.Embed(title="Feature Request", color=0x000000)
 
             # Add feature details
-            embed.add_field(name="Details", value="*" + feature + "*", inline=False)
+            embed.add_field(name="Details", value="*" + _truncate_embed_field(feature) + "*", inline=False)
 
             # Add requester and server info inline
             requester_info = f"{interaction.user.mention} · `{interaction.user.id}`"
@@ -972,7 +991,7 @@ class Misc(commands.Cog):
             )
 
             # Add feedback content
-            embed.add_field(name="Feedback", value="*" + feedback + "*", inline=False)
+            embed.add_field(name="Feedback", value="*" + _truncate_embed_field(feedback) + "*", inline=False)
 
             # Add reviewer and server info inline
             reviewer_info = f"{interaction.user.mention} · `{interaction.user.id}`"

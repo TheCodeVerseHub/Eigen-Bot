@@ -10,6 +10,17 @@ from discord.utils import escape_markdown, escape_mentions
 
 TIME_REGEX = re.compile(r"(\d+)([smhdw])")
 TIME_MULTIPLIERS = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}
+INVITE_URL_RE = re.compile(
+    r"(?:https?://)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/invite)/([A-Za-z0-9-]+)",
+    re.IGNORECASE,
+)
+
+
+def extract_invite_code(value: str) -> str:
+    """Return the invite code from a Discord invite URL or a plain code."""
+    text = (value or "").strip()
+    match = INVITE_URL_RE.search(text)
+    return match.group(1) if match else text
 
 
 class Reminder:
@@ -138,9 +149,7 @@ class UtilityExtra(commands.Cog):
 
     @commands.command(name="inviteinfo", help="Get information about a Discord invite.")
     async def inviteinfo(self, ctx: commands.Context, code: str):
-        # Extract code if full URL
-        if "discord.gg/3xKFvKhuGR" in code:
-            code = code.rsplit("/", 1)[-1]
+        code = extract_invite_code(code)
         try:
             invite = await self.bot.fetch_invite(code, with_counts=True)
         except Exception:

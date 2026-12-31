@@ -116,11 +116,21 @@ class TicketPanelView(discord.ui.View):
         self, interaction: discord.Interaction, button: discord.ui.Button
     ):
         """Handle ticket creation button"""
-        # Check if user already has an open ticket
+        # Check if user already has an open ticket in this server
+        guild_id = interaction.guild_id
+        if guild_id is None:
+            await interaction.response.send_message(
+                embed=create_error_embed(
+                    "Server Only", "Tickets can only be created in a server."
+                ),
+                ephemeral=True,
+            )
+            return
+
         async with aiosqlite.connect(DATABASE_NAME, timeout=30.0) as db:
             async with db.execute(
-                'SELECT ticket_thread_id FROM tickets WHERE user_id = ? AND status = "open"',
-                (interaction.user.id,),
+                'SELECT ticket_thread_id FROM tickets WHERE user_id = ? AND guild_id = ? AND status = "open"',
+                (interaction.user.id, guild_id),
             ) as cursor:
                 existing = await cursor.fetchone()
 
@@ -240,6 +250,7 @@ class Tickets(commands.Cog):
                     ticket_thread_id INTEGER NOT NULL,
                     user_id INTEGER NOT NULL,
                     category TEXT NOT NULL,
+                    guild_id INTEGER,
                     status TEXT DEFAULT 'open',
                     claimed_by INTEGER,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -247,6 +258,12 @@ class Tickets(commands.Cog):
                     close_reason TEXT
                 )
             """)
+
+            # Migration for older databases that did not have guild_id.
+            async with db.execute("PRAGMA table_info(tickets)") as cursor:
+                ticket_columns = {row[1] for row in await cursor.fetchall()}
+            if "guild_id" not in ticket_columns:
+                await db.execute("ALTER TABLE tickets ADD COLUMN guild_id INTEGER")
 
             # Table for storing persistent ticket panels
             await db.execute("""
@@ -353,6 +370,30 @@ class Tickets(commands.Cog):
             ]:
                 return channel
         return None
+
+    async def _add_role_members_to_thread(
+        self,
+        thread: discord.Thread,
+        role: discord.Role,
+        exclude: set[int] | None = None,
+    ) -> None:
+        """Add role members to a private ticket thread.
+
+        Discord does not let a private thread add a whole role, so add members.
+        """
+        excluded = exclude or set()
+        for member in role.members:
+            if member.bot or member.id in excluded:
+                continue
+            try:
+                await thread.add_user(member)
+            except (discord.Forbidden, discord.HTTPException) as error:
+                logger.warning(
+                    "Could not add staff member %s to ticket thread %s: %s",
+                    member.id,
+                    thread.id,
+                    error,
+                )
 
     async def _get_support_team_role(self, guild: discord.Guild) -> discord.Role | None:
         """Get the support team role for the guild if it exists"""
@@ -632,6 +673,11 @@ class Tickets(commands.Cog):
             else:
                 staff_role = await self._get_support_team_role(guild)
 
+            if staff_role is not None:
+                await self._add_role_members_to_thread(
+                    thread, staff_role, exclude={user.id}
+                )
+
         except Exception as e:
             await interaction.followup.send(
                 embed=create_error_embed("Failed to Create Ticket", f"Error: {e!s}"),
@@ -642,8 +688,8 @@ class Tickets(commands.Cog):
         # Save to database
         async with aiosqlite.connect(DATABASE_NAME, timeout=30.0) as db:
             cursor = await db.execute(
-                "INSERT INTO tickets (ticket_thread_id, user_id, category) VALUES (?, ?, ?)",
-                (thread.id, user.id, category),
+                "INSERT INTO tickets (ticket_thread_id, user_id, category, guild_id) VALUES (?, ?, ?, ?)",
+                (thread.id, user.id, category, guild.id),
             )
             ticket_id = cursor.lastrowid
             await db.commit()
