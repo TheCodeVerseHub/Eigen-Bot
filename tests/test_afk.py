@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import aiosqlite
 
@@ -88,5 +90,47 @@ def test_mention_count_is_per_guild(tmp_path: Path) -> None:
         await afk.increment_mention_count(10, 1)
         assert _info(afk, 10, 1)["mention_count"] == 1
         assert _info(afk, 10, 2)["mention_count"] == 0
+
+    asyncio.run(run())
+
+
+def test_afk_list_sorts_by_real_duration_not_text(tmp_path: Path) -> None:
+    async def run() -> None:
+        afk = await _make_afk(tmp_path / "afk.db")
+        afk.ready.set()
+        now = datetime.now(timezone.utc)
+        entries = [
+            (1, "user_9m", timedelta(minutes=9)),
+            (2, "user_1h", timedelta(hours=1)),
+            (3, "user_10m", timedelta(minutes=10)),
+            (4, "user_2h", timedelta(hours=2)),
+        ]
+        members = {}
+        for uid, name, age in entries:
+            afk.afk_cache[(uid, 99)] = {
+                "reason": "afk",
+                "set_time": (now - age).isoformat(),
+                "mention_count": 0,
+            }
+            members[uid] = SimpleNamespace(display_name=name)
+
+        sent = []
+
+        async def send(*, embed=None, ephemeral=False):
+            sent.append(embed)
+
+        ctx = SimpleNamespace(
+            guild=SimpleNamespace(id=99, name="TestGuild", get_member=members.get),
+            send=send,
+        )
+        await afk.afk_list_command.callback(afk, ctx)
+
+        assert len(sent) == 1
+        assert [f.name for f in sent[0].fields] == [
+            "user_2h",
+            "user_1h",
+            "user_10m",
+            "user_9m",
+        ]
 
     asyncio.run(run())

@@ -159,6 +159,16 @@ class AFKSystem(commands.Cog):
         """Get AFK information for a user in one guild"""
         return self.afk_cache.get((user_id, guild_id))
         
+    def _afk_duration_seconds(self, set_time_str: str) -> float:
+        """Return elapsed AFK duration in seconds for sorting (unparseable timestamps sort last)."""
+        try:
+            set_time = datetime.fromisoformat(set_time_str)
+            if set_time.tzinfo is None:
+                set_time = set_time.replace(tzinfo=timezone.utc)
+            return (datetime.now(timezone.utc) - set_time).total_seconds()
+        except (TypeError, ValueError):
+            return -1.0
+
     def format_afk_duration(self, set_time_str: str) -> str:
         """Format the AFK duration into a human-readable string"""
         try:
@@ -290,6 +300,7 @@ class AFKSystem(commands.Cog):
                         'member': member,
                         'reason': afk_data['reason'],
                         'duration': duration,
+                        'duration_seconds': self._afk_duration_seconds(afk_data['set_time']),
                         'mentions': afk_data['mention_count']
                     })
                     
@@ -302,7 +313,7 @@ class AFKSystem(commands.Cog):
             return
             
         # Sort by AFK duration (longest first)
-        guild_afk_users.sort(key=lambda x: x['duration'], reverse=True)
+        guild_afk_users.sort(key=lambda x: x['duration_seconds'], reverse=True)
         
         # Create embed with AFK users
         embed = discord.Embed(
